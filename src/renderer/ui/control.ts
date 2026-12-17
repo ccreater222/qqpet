@@ -1,8 +1,17 @@
 import { describe, type Good, type GoodType } from '../pet/data/goods'
 import { toolbarScaleFor } from '../../shared/layout'
-import { listGoods, onGoodsChange, pageOf, type Page } from '../pet/goods'
+import { inventoryGoods, onGoodsChange, pageOf } from '../pet/goods'
 import { doctor, useItem } from '../pet/items'
-import { describeStudy, describeWork, study, studyGoods, work, workGoods } from '../pet/jobs'
+import { describeStudy, describeWork, qualifies, study, studyGoods, work, workGoods } from '../pet/jobs'
+import {
+  WORK_SORT_OPTIONS,
+  defaultWorkView,
+  loadWorkView,
+  saveWorkView,
+  viewWorkGoods,
+  workSortLabel,
+  type WorkView,
+} from '../pet/work-view'
 import { info, onInfoChange, petSize, runtimeProjectionMode, save } from '../pet/store'
 import { viewportSize } from './viewport'
 import './css/control.css'
@@ -43,13 +52,16 @@ type Stat = 'hunger' | 'clean' | 'health' | 'mood'
 /** A list of goods to pick from, 4 per page. */
 interface Panel {
   icon: string
-  list: (page: number) => Page
+  /** The whole list before filtering/sorting and paging. */
+  goods: () => Good[]
   lines: (g: Good) => string[]
   /** Returns true when the panel should close. */
   use: (g: Good) => boolean
   /** Everyday panels: the inventory type shown, with the bar of the stat it restores and a shop link. */
   type?: GoodType
   stat?: Stat
+  /** 打工: filter/sort controls backed by the local work-menu preference. */
+  work?: boolean
 }
 
 interface Entry {
@@ -60,9 +72,19 @@ interface Entry {
 
 const activeIcon = (n: number): string => `${ICONS}active/${n}.svg`
 
+/** A real button, so Enter/Space activate it for free (the toolbar's divs do not). */
+function controlButton(cls: string, label: string, onClick: () => void): HTMLButtonElement {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = cls
+  b.textContent = label
+  b.addEventListener('click', onClick)
+  return b
+}
+
 const inventoryPanel = (type: GoodType, icon: number, stat: Stat): Panel => ({
   icon: activeIcon(icon),
-  list: (page) => listGoods(type, page, PAGE),
+  goods: () => inventoryGoods(type),
   lines: (g) => [...describe(g), `数量：${g.num}`],
   use: (g) => {
     useItem(g)
@@ -86,15 +108,22 @@ const PANELS = {
  */
 const WORK_PANEL: Panel = {
   icon: activeIcon(26),
-  list: (page) => pageOf(workGoods(), page, PAGE),
+  goods: workGoods,
   lines: describeWork,
   use: work,
+  work: true,
 }
 const STUDY_PANEL: Panel = {
   icon: activeIcon(24),
-  list: (page) => pageOf(studyGoods(), page, PAGE),
+  goods: studyGoods,
   lines: describeStudy,
   use: study,
+}
+
+/** Every good of a panel with the active work filter/sort applied. */
+function panelGoods(panel: Panel, view: WorkView): Good[] {
+  const goods = panel.goods()
+  return panel.work ? viewWorkGoods(goods, view, qualifies) : goods
 }
 
 /** On a phone the icon bar is gone: the same inventory opens as a bottom sheet. */
@@ -124,12 +153,58 @@ let phoneGoods: PhoneGoods | null = null
 function openPhonePanel(panel: Panel, title: string, type?: keyof typeof PANELS): void {
   phoneGoods?.close()
   let page = 1
+  let view: WorkView = panel.work ? loadWorkView() : defaultWorkView()
   let sheet: ReturnType<typeof openSheet> | null = null
   let self: PhoneGoods | null = null
   const content = div('qp-goods')
-  const draw = (): void => {
-    const { list: goods, totalPage } = panel.list(page)
+
+  function setView(next: WorkView): void {
+    view = next
+    saveWorkView(view)
+    page = 1
+    draw()
+  }
+
+  function openSortPicker(): void {
+    const list = div('qp-goods-sort-list')
+    let picker: ReturnType<typeof openSheet> | null = null
+    const choose = (sort: WorkView['sort']): void => {
+      picker?.close()
+      setView({ ...view, sort })
+    }
+    for (const option of WORK_SORT_OPTIONS) {
+      const row = controlButton('qp-row qp-goods-sort-option', option.label, () => choose(option.id))
+      row.setAttribute('aria-pressed', String(option.id === view.sort))
+      if (option.id === view.sort) {
+        const check = document.createElement('span')
+        check.className = 'qp-goods-sort-check'
+        check.textContent = '✓'
+        row.append(check)
+      }
+      list.append(row)
+    }
+    picker = openSheet({ title: '打工排序', body: list })
+  }
+
+  function phoneWorkTools(): HTMLElement {
+    const row = div('qp-goods-tools')
+    const filter = controlButton('qp-goods-chip qp-goods-filter', '只看能打工的', () => {
+      setView({ ...view, workOnly: !view.workOnly })
+    })
+    filter.title = '只显示当前满足等级、属性和学历要求的工作'
+    filter.setAttribute('aria-pressed', String(view.workOnly))
+    const sort = controlButton('qp-goods-chip qp-goods-sort', `排序：${workSortLabel(view.sort)}`, openSortPicker)
+    sort.title = '按赚的钱或某项属性排序'
+    sort.setAttribute('aria-haspopup', 'dialog')
+    row.append(filter, sort)
+    return row
+  }
+
+  function draw(): void {
+    const all = panelGoods(panel, view)
+    const totalPage = Math.ceil(all.length / PAGE)
     page = Math.min(Math.max(page, 1), Math.max(totalPage, 1))
+    const goods = pageOf(all, page, PAGE).list
     const rows = goods.map((g) => {
       const row = div('qp-row qp-goods-row')
       row.setAttribute('role', 'button')
@@ -182,7 +257,14 @@ function openPhonePanel(panel: Panel, title: string, type?: keyof typeof PANELS)
           )
         })()
       : null
-    content.replaceChildren(...(stat ? [stat] : []), ...(rows.length ? rows : [div('qp-goods-none', '空空如也~~')]), pager)
+    const toolRow = panel.work ? phoneWorkTools() : null
+    const empty = panel.work && view.workOnly ? '没有能打工的工作~~' : '空空如也~~'
+    content.replaceChildren(
+      ...(stat ? [stat] : []),
+      ...(toolRow ? [toolRow] : []),
+      ...(rows.length ? rows : [div('qp-goods-none', empty)]),
+      pager,
+    )
   }
   const footer = panel.stat
     ? div(
@@ -304,7 +386,7 @@ document.body.appendChild(div('ui-control', control))
 let shown = false
 let hideTimer = 0
 let introTimer = 0
-let open: (Panel & { page: number }) | null = null
+let open: (Panel & { page: number; view: WorkView }) | null = null
 
 /**
  * Visible page box the bar must stay inside. Desktop uses the overlay size; when Android zooms the
@@ -439,14 +521,88 @@ let bar: HTMLElement | null = null
 /** The good a touch already previewed; it survives rebuilds of the same panel (a count change, a page turn). */
 let picked: string | null = null
 
-function openPanel(p: Panel, page = 1): void {
+/** Removes the open sort menu and its document listeners, if any. */
+let sortMenuCleanup: ((focusButton?: boolean) => void) | null = null
+
+function dismissSortMenu(focusButton = false): void {
+  const cleanup = sortMenuCleanup
+  sortMenuCleanup = null
+  cleanup?.(focusButton)
+}
+
+/**
+ * The compact top-bar controls for 打工: the "只看能打工的" toggle and a sort
+ * menu. Both are real <button>s between the 25 px type icon and 去购物/关闭.
+ */
+function workTools(view: WorkView, redraw: (next: WorkView) => void): HTMLElement {
+  const tools = div('goodTools')
+  const apply = (next: WorkView): void => {
+    saveWorkView(next)
+    redraw(next)
+  }
+  const filter = controlButton('goodFilter', '只看能打工的', () => {
+    apply({ ...view, workOnly: !view.workOnly })
+  })
+  filter.title = '只显示当前满足等级、属性和学历要求的工作'
+  filter.setAttribute('aria-pressed', String(view.workOnly))
+
+  const sort = controlButton('goodSort', `排序：${workSortLabel(view.sort)}`, () => {
+    if (sort.getAttribute('aria-expanded') === 'true') return dismissSortMenu()
+    dismissSortMenu()
+    const menu = div('goodSortMenu')
+    menu.setAttribute('role', 'menu')
+    menu.setAttribute('aria-label', '打工排序方式')
+    for (const option of WORK_SORT_OPTIONS) {
+      const item = controlButton(option.id === view.sort ? 'goodSortOption on' : 'goodSortOption', option.label, () => {
+        dismissSortMenu()
+        apply({ ...view, sort: option.id })
+      })
+      item.setAttribute('role', 'menuitemradio')
+      item.setAttribute('aria-checked', String(option.id === view.sort))
+      menu.append(item)
+    }
+    const onPointerDown = (event: Event): void => {
+      if (tools.contains(event.target as Node)) return
+      dismissSortMenu()
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      dismissSortMenu(true)
+    }
+    sortMenuCleanup = (focusButton = false): void => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKeyDown)
+      menu.remove()
+      sort.setAttribute('aria-expanded', 'false')
+      if (focusButton) sort.focus()
+    }
+    tools.append(menu)
+    sort.setAttribute('aria-expanded', 'true')
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKeyDown)
+    menu.querySelector<HTMLButtonElement>('.goodSortOption.on')?.focus({ preventScroll: true })
+  })
+  sort.title = '按赚的钱或某项属性排序'
+  sort.setAttribute('aria-haspopup', 'menu')
+  sort.setAttribute('aria-expanded', 'false')
+  tools.append(filter, sort)
+  return tools
+}
+
+function openPanel(p: Panel, page = 1, view?: WorkView): void {
+  dismissSortMenu()
   if (open?.type !== p.type || open?.icon !== p.icon) picked = null
-  open = { ...p, page }
+  const currentView = p.work ? (view ?? loadWorkView()) : defaultWorkView()
+  const all = panelGoods(p, currentView)
+  const totalPage = Math.ceil(all.length / PAGE)
+  const current = Math.min(Math.max(page, 1), Math.max(totalPage, 1))
+  open = { ...p, page: current, view: currentView }
   bar = null
   menus.style.display = 'none'
-  const { list: goods, totalPage } = p.list(page)
+  const goods = pageOf(all, current, PAGE).list
   const turn = (d: number) => (): void => {
-    if (page + d >= 1 && page + d <= totalPage) openPanel(p, page + d)
+    if (current + d >= 1 && current + d <= totalPage) openPanel(p, current + d, currentView)
   }
   const items = goods.map((g: Good) =>
     div(
@@ -465,9 +621,12 @@ function openPanel(p: Panel, page = 1): void {
       ),
     ),
   )
+  const tools = p.work ? [workTools(currentView, (next) => openPanel(p, 1, next))] : []
+  const empty = p.work && currentView.workOnly ? '没有能打工的工作~~' : ' 空空如也~~ '
   const next = div(
     'goodList focusPress',
     img('goodTypeIcon', p.icon),
+    ...tools,
     ...(p.stat ? [button('toShoppingMall', openShop, '去购物')] : []),
     button('goodClose', closePanel),
     div(
@@ -475,7 +634,7 @@ function openPanel(p: Panel, page = 1): void {
       button('toLeft', turn(-1)),
       div(
         'goods f1 fC h100',
-        div('fc f1', ...(items.length ? items : [div('goodsNone tc w100', ' 空空如也~~ ')])),
+        div('fc f1', ...(items.length ? items : [div('goodsNone tc w100', empty)])),
         ...(p.stat ? [(bar = div('progress', progress(info[p.stat], save.petComputedlInfo[`${p.stat}Max`])))] : []),
       ),
       button('toRight', turn(1)),
@@ -488,6 +647,7 @@ function openPanel(p: Panel, page = 1): void {
 }
 
 function closePanel(): void {
+  dismissSortMenu()
   open = null
   list?.remove()
   list = null
@@ -508,5 +668,5 @@ onInfoChange((key) => {
 })
 onGoodsChange((type) => {
   if (phoneGoods?.type === type) phoneGoods.draw()
-  if (open?.type === type) openPanel(open, Math.min(open.page, Math.max(open.list(1).totalPage, 1)))
+  if (open?.type === type) openPanel(open, open.page, open.view)
 })

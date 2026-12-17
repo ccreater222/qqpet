@@ -27,13 +27,17 @@ export const pageOf = (all: Good[], page: number, size: number): Page => ({
   totalPage: Math.ceil(all.length / size),
 })
 
-/** One page of the inventory. */
-export function listGoods(type: GoodType, page: number, size: number): Page {
-  const all = save.selfGoodDatas[type].map((e) => {
+/** The whole inventory of `type`, in the saved order; the caller pages or sorts it. */
+export function inventoryGoods(type: GoodType): Good[] {
+  return save.selfGoodDatas[type].map((e) => {
     const [id, n] = e.slice(1).split('*')
     return goodOf(type, id, +n)
   })
-  return pageOf(all, page, size)
+}
+
+/** One page of the inventory. */
+export function listGoods(type: GoodType, page: number, size: number): Page {
+  return pageOf(inventoryGoods(type), page, size)
 }
 
 export const hasGood = (type: GoodType, id: string): boolean => indexOf(type, id) >= 0
