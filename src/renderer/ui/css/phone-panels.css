@@ -577,6 +577,66 @@ body.qp-phone .qp-goods-stat-value {
   color: var(--qp-ink-soft);
   font-size: 13px;
 }
+/* 打工 filter/sort: 44 dp chips between the top of the sheet and the job list;
+   the sort chip opens an in-page option sheet (no native <select> pop-up). */
+body.qp-phone .qp-goods-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 10px;
+}
+body.qp-phone .qp-goods-tools .qp-goods-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: var(--qp-tap-sm);
+  padding: 0 16px;
+  appearance: none;
+  border: 1px solid var(--qp-line);
+  border-radius: 22px;
+  background: #fff;
+  color: var(--qp-ink-soft);
+  font-family: inherit;
+  font-size: var(--qp-font-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.qp-phone .qp-goods-tools .qp-goods-chip[aria-pressed='true'] {
+  border-color: var(--qp-accent);
+  background: var(--qp-accent);
+  color: #fff;
+}
+body.qp-phone .qp-goods-tools .qp-goods-chip:active {
+  filter: brightness(0.96);
+}
+body.qp-phone .qp-goods-tools .qp-goods-chip:focus-visible {
+  outline: 2px solid var(--qp-accent);
+  outline-offset: 2px;
+}
+body.qp-phone .qp-goods-sort-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 8px;
+}
+body.qp-phone .qp-goods-sort-option {
+  min-height: var(--qp-tap-sm);
+  font-family: inherit;
+  font-size: var(--qp-font);
+  font-weight: 500;
+}
+body.qp-phone .qp-goods-sort-option[aria-pressed='true'] {
+  color: var(--qp-accent);
+  font-weight: 700;
+}
+body.qp-phone .qp-goods-sort-check {
+  margin-left: auto;
+  color: var(--qp-accent);
+  font-size: 16px;
+  font-weight: 700;
+}
 body.qp-phone .qp-goods-row {
   min-height: 64px;
   padding: 8px 20px;

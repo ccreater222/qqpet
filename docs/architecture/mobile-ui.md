@@ -59,7 +59,7 @@ scale = max(1, min(displayMetrics.widthPixels, heightPixels) / density / 480)
 | Surface | 关键尺寸 | 样式位置 |
 | --- | --- | --- |
 | 手机菜单 | 底部全宽卡片（上限 560）；顶部宠物舞台 `clamp(240, 30vh, 320)`（412×892 上 268）、宠物盒 300 dp；行 `min-height:56`、字号 15；子项 48；5 个快捷瓦片高 ≥72、宽 ≥48；身份行无头像 | `menu-phone.css:9-18,32-84,167-170` |
-| 喂养/背包 sheet | 行 ≥64；图标 40；名称 15、说明 13；分页按钮 44 | `phone-panels.css:537-645` |
+| 喂养/背包/打工 sheet | 行 ≥64；图标 40；名称 15、说明 13；分页按钮 44；打工筛选/排序 chip 44 | `phone-panels.css:539-703` |
 | 宠物状态 | 卡片 `min(360px, 92vw)`，字号 14；关闭/档案/开关 44；数值条 seeNum 13 带描边 | `phone-panels.css:155-289,562-575` |
 | 通用对话框 | `min(340px, 92vw)`、正文 15；主按钮 48、关闭 44、数量步进 44 | `phone-panels.css:39-153` |
 | 聊天 | `92vw × 60vh`，正文 15；输入行 44、发送 88×44 | `phone-panels.css:291-334` |
@@ -67,7 +67,7 @@ scale = max(1, min(displayMetrics.widthPixels, heightPixels) / density / 480)
 | 手机商城 | 顶部分段 48；分类 chip ≥64×44（手机换行）；两列卡片；商品图标 56、名称 15、价格 13；购买/步进 ≥44；背包行 64 | `phone-shop.css:32-199,226-245,289-317` |
 | 签到/任务/邮箱/档案 | 主操作 56、行 64、分页/领取/删除 ≥44；月历 7 列、格子 ≥44；档案头像 96、输入与保存 44 | `phone-pages.css:59-985` |
 | 游戏大厅/企鹅岛 | 游戏行 64、开始键 44、chip 44；岛屿行 56、按钮 44、页脚三列 | `phone-games.css`、`phone-pages.css:987-1111` |
-| 领养/农场/旅行/相册/考试/结果 | 见 §5.4；选择键 56、地块 ≥72、tab 44、结果确定 48 | `phone-panels.css:647-837` |
+| 领养/农场/旅行/相册/考试/结果 | 见 §5.4；选择键 56、地块 ≥72、tab 44、结果确定 48 | `phone-panels.css:706-915` |
 
 ### 2.3 不变量
 
@@ -181,7 +181,7 @@ sheet 平铺背景被看到；位置移动不隐藏，300ms 看门狗防 alpha �
 
 ### 4.1 入口对等（删入口必须同时补入口）
 
-v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:417` 在手机不再调用 `showControl()`，工具栏 `MENU`（`control.ts:231-282`）里的条目不会自动迁移；runtime 桌面菜单本身也只有商城/喂养/状态/活动/设置/档案。手机补丁全部集中在 `phone-menu.ts`，按组补齐：
+v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:417` 在手机不再调用 `showControl()`，工具栏 `MENU`（`control.ts:313-364`）里的条目不会自动迁移；runtime 桌面菜单本身也只有商城/喂养/状态/活动/设置/档案。手机补丁全部集中在 `phone-menu.ts`，按组补齐：
 
 | 组 | 入口 | 实现 |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:
 | 互动（runtime 追加） | 休息一下、去朋友家送信 | `phoneEntries(runtime)`（`phone-menu.ts:198-203`）→ `restNow`/`sendLetter` |
 | 快捷操作 | 玩具（第 5 个瓦片） | `SHORTCUTS`（`phone-menu.ts:54-60`）→ `openGoods('toy')` |
 
-打工/学习不复制业务逻辑：`openWorkPanel()` 与 `openStudyPanel()` 在 `control.ts:218-228` 判断手机后走 `openPhonePanel()`，复用工具栏的 `WORK_PANEL`/`STUDY_PANEL` 数据和 `openGoods` 同款 sheet；桌面分支仍 `showControl()` + `openPanel()`。
+打工/学习不复制业务逻辑：`openWorkPanel()` 与 `openStudyPanel()` 在 `control.ts:300-310` 判断手机后走 `openPhonePanel()`，复用工具栏的 `WORK_PANEL`/`STUDY_PANEL` 数据和 `openGoods` 同款 sheet；桌面分支仍 `showControl()` + `openPanel()`。打工面板的过滤/排序见 §5.2。
 
 **约束：删入口必须同时补入口。** 任何让手机失去工具栏或菜单项的改动——`main.ts:417` 的 `!phoneMode()`、runtime 菜单过滤、菜单重构——都必须在同一次改动里给 `phoneEntries()` 或 `SHORTCUTS` 补等价入口，并在 `scripts/tests/phone-menu.test.mjs` 断言标签和所属组（该测试已逐项覆盖工具/互动/玩具）。`runtimeMenuItems()` 是桌面运行时树，保持原样，手机补丁只加在 `phone-menu.ts`；桌面 runtime 没有的“和我聊天”同样只在手机层补（`phone-menu.ts:222-224`）。反例：v0.10.0 把 110 px 弹出菜单换成底部面板时只删了入口没补入口，工具栏那批功能在手机上集体失联。
 
@@ -213,7 +213,8 @@ v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:
 - `box.ts` 在手机给 frame 加 `qp-panel` 类（`box.ts:61-62`），并通过 `onBackdrop` 支持“点遮罩关闭”（`box.ts:67-71`）；`openBox` 把返回键注册到自己的 `close()`（`box.ts:235`），`openFrame` 的遮罩关闭与返回键共用 `dismiss()`，先触发内容自带的关闭控件，没有控件才 `stop()`（`box.ts:256-266`）。
 - `phone-panels.css` 只做尺寸与重排，不改变像素画素材：通用对话框、宠物状态、聊天、设置、喂养 sheet 的规则全部以 `body.qp-phone` 开头（`phone-panels.css:1-18` 等）。
 - 宠物状态在手机上居中于安全区，遮罩点击关闭（`state.ts:306-315`），并注册返回键关闭（`state.ts:315`）；桌面仍按托盘点定位。
-- 喂养/背包：`openGoods()` 在手机转到 `openPhoneGoods()`（`control.ts:418-421`）。手机 sheet 每行一次点击直接 `useItem`，不再走“先预览再使用”的两段式；分页按钮 44 dp，“去购物”固定在 footer（`control.ts:124-212`）。
+- 喂养/背包：`openGoods()` 在手机转到 `openPhoneGoods()`（`control.ts:499-503`）。手机 sheet 每行一次点击直接 `useItem`，不再走“先预览再使用”的两段式；分页按钮 44 dp，“去购物”固定在 footer（`control.ts:153-290`）。
+- 打工过滤/排序与本地偏好：桌面 `openPanel()`（`control.ts:593-647`）与手机 `openPhonePanel()`（`control.ts:153-290`）都先经 `panelGoods()`（`control.ts:124-128`）→ `viewWorkGoods()`（`work-view.ts:70-82`）对**全量**工作做过滤/排序，再 `pageOf()` 分页。过滤开关「只看能打工的」直接复用 `jobs.qualifies()`（`control.ts:109-115` 的 `WORK_PANEL` 传入），不复制等级/属性/学历判定；排序选项为默认、元宝最多、魅力/智力/武力奖励最多、魅力/智力/武力要求最高，统一降序，同值保持原表顺序，缺失字段按 0。桌面在 314×138 面板的 25 px 顶栏放开关与排序菜单（`control.css:268-349`；菜单可向下超出面板以一次显示 8 项，`Esc`/点外关闭）；手机在 `.qp-goods-tools` 放 44 dp chip，排序 chip 打开页内选项 sheet（`phone-panels.css:582-637`）。两项偏好只写设备本地 `localStorage` 键 `qqpet:work-menu-view`（`work-view.ts:84-143`）：每次打开打工菜单读取、切换即写入，重开菜单和重启应用保持；损坏值逐字段回退默认，存储不可用不阻塞菜单。筛选后无结果时列表显示「没有能打工的工作~~」；不改存档，也不随存档/同步跨设备迁移。
 - 手机商城：`openShop()` 在手机转到 `openPhoneShop()`（`shop.ts:128-133`）。面板含“商店/我的”分段、分类 chip、两列商品卡、卡片内 1..99 数量步进、确认购买和背包直接使用（`phone-shop.ts:83-356`）。购买前用 `purchaseProblem()` 给出等级/粉钻/元宝不足的可见原因（`phone-shop-model.ts:182-196`），确认后 runtime 模式走 `buyRuntime()`，否则 `buy()`（`phone-shop.ts:319-334`）；失败也有 toast，不静默。
 - 背包里属性/药品类物品会先关 sheet 再调用 `useItem`，让共享的确认框显示在面板之外（`phone-shop.ts:305-317`）。
 
@@ -245,16 +246,16 @@ v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:
 
 | 面 | 手机分支与布局 | 关键尺寸 | 样式/入口 |
 | --- | --- | --- | --- |
-| 领养 | `adopt.ts:52-70`：4:3 SWF 立绘 + 整行「导入存档」+ footer 两个选择键；`ChooseSex(0/1)` 与原 `commit` 映射一致，`onClose` 释放 `open` | 选择键 56，导入行 48 | `phone-panels.css:649-677`；`adopt.ts:71-74` 仍只 `openBox` 桌面 |
+| 领养 | `adopt.ts:52-70`：4:3 SWF 立绘 + 整行「导入存档」+ footer 两个选择键；`ChooseSex(0/1)` 与原 `commit` 映射一致，`onClose` 释放 `open` | 选择键 56，导入行 48 | `phone-panels.css:711-735`；`adopt.ts:71-74` 仍只 `openBox` 桌面 |
 | 签到 | `signin.ts:88` → `phone-signin.ts:66`：今日状态 + 56 dp 主按钮、7 列月历、图鉴 chips、两列卡 | 日格 ≥44、主操作 56、行 64、目标 ≥44 | `phone-pages.css:59-352` |
 | 任务 | `task.ts:13-14` → `phone-task.ts:34`：tab chips、可领取优先、每任务一行 | 行 64、领取 96×44、字号 15/13 | `phone-pages.css:354-485` |
 | 邮箱 | `email.ts:25-26` → `phone-email.ts:50`：邮件行 + 详情滚动 + 领取/删除/翻页/一键操作 | 行 64、操作 44–48、字号 15/13/12 | `phone-pages.css:487-739` |
 | 宠物档案 | `petinfo.ts:64` → `phone-petinfo.ts:86`：头像/昵称/等级、44 dp 改名行、两列数值网格、成就与状态 | 头像 96、输入/保存 44、字号 15/13 | `phone-pages.css:741-985` |
-| 农场 | `farm.ts:193-199`：runtime 面板走 sheet，六列地块改两列；种子/化肥/操作按钮保留同一套 `uiCommands` | 地块 ≥72、chip/按钮 44、正文 13–15 | `phone-panels.css:679-710` |
-| 旅行 | `travel.ts:144`：地图/相簿两 tab 走 sheet，地图按 sheet 宽自适应；相簿沿用 `albumView()` | tab 44、主按钮 48、省名 13 | `phone-panels.css:712-756` |
-| 相册/相片 | `album.ts:20`：单张相片走 sheet，`object-fit:contain`；相册仍用同一 `shots()` 数据 | 照片按 sheet 宽 contain、说明 12、相册 2 列 | `phone-panels.css:757-783` |
-| 考试 | 不新增 DOM：300 px 卡片原本完整可见，只放大目标；选项美术 24 dp + `::after` 外扩 12 dp 形成 44 dp 热区 | 选项 24 dp 视觉 + 外扩 12 dp、退出 64×26 + 外扩 12 dp | `phone-panels.css:784-821` |
-| 结果弹窗 | `result.ts:20-31` 的 `.markFull` 覆盖宿主；手机把「确定」抬到 48 dp、正文 14–15、宽度 92vw，sheet 内结果再走 sheet 专属规则 | 确定 48、宽 92vw | `phone-panels.css:823-837`；`phone-pages.css:31-57` |
+| 农场 | `farm.ts:193-199`：runtime 面板走 sheet，六列地块改两列；种子/化肥/操作按钮保留同一套 `uiCommands` | 地块 ≥72、chip/按钮 44、正文 13–15 | `phone-panels.css:742-779` |
+| 旅行 | `travel.ts:144`：地图/相簿两 tab 走 sheet，地图按 sheet 宽自适应；相簿沿用 `albumView()` | tab 44、主按钮 48、省名 13 | `phone-panels.css:785-832` |
+| 相册/相片 | `album.ts:20`：单张相片走 sheet，`object-fit:contain`；相册仍用同一 `shots()` 数据 | 照片按 sheet 宽 contain、说明 12、相册 2 列 | `phone-panels.css:836-859` |
+| 考试 | 不新增 DOM：300 px 卡片原本完整可见，只放大目标；选项美术 24 dp + `::after` 外扩 12 dp 形成 44 dp 热区 | 选项 24 dp 视觉 + 外扩 12 dp、退出 64×26 + 外扩 12 dp | `phone-panels.css:861-898` |
+| 结果弹窗 | `result.ts:20-31` 的 `.markFull` 覆盖宿主；手机把「确定」抬到 48 dp、正文 14–15、宽度 92vw，sheet 内结果再走 sheet 专属规则 | 确定 48、宽 92vw | `phone-panels.css:900-915`；`phone-pages.css:31-57` |
 | 游戏大厅 | `games.ts:74` → `phone-games.ts:47`：搜索框 + 7 分类 chips + 每游戏 64 dp 行；启动仍复用 `playSmallGame`/`playDiudiule`/`startFlashGame`（`phone-games.ts:113-127`） | 行 64、图标 40、开始 44、chip 44 | `phone-games.css:20-205` |
 | 企鹅岛 | `island-runtime.ts:359-385`：同一份桌面 markup，容器换 sheet；`renderIsland` 的命令调用不变 | 行 56、动作 44、页脚三列 | `phone-pages.css:987-1111` |
 
@@ -270,14 +271,14 @@ v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:
 | 游戏大厅 | 不可用 P0 | `.ui-games{min-width:540;zoom:1.25}` → 675 宽，只见 56%；7 分类 5 个可见，28 个游戏里 9 个点不到 | 已修（真机实测：17 个目标 0 个 <44、overflowX 0；行 64、开始 72×44）：手机分类 chips + 64 dp 游戏行（`games.ts:74`、`phone-games.ts:47`） |
 | 签到 | 不可用 P0，且零入口 | 737×485；日历右栏 x≈546 出屏；桌面入口只在浮动工具栏 | 已修（本轮新增，待真机回归）：sheet + 7 列月历 + 工具组入口（`signin.ts:88`、`phone-menu.ts:188`） |
 | 任务 | 不可用 P0，且零入口 | 607×455；「领取」按钮 x≈550–628 在屏外 | 已修（本轮新增，待真机回归）：64 dp 行 + 96×44 领取 + 工具组入口（`task.ts:13`） |
-| 农场 | 不可用 P0 | 700×550 六列绝对定位，缩放 0.558 后 6.7 dp、目标 42×13 | 已修：手机 sheet + 地块 2 列 + chip ≥44（`farm.ts:193`、`phone-panels.css:679-710`） |
+| 农场 | 不可用 P0 | 700×550 六列绝对定位，缩放 0.558 后 6.7 dp、目标 42×13 | 已修：手机 sheet + 地块 2 列 + chip ≥44（`farm.ts:193`、`phone-panels.css:742-779`） |
 | 企鹅岛 | 不可用 P1 | 590 宽，缩放 0.671 → 8.7–9.4 dp，交谈/聊天 17×14 | 已修（真机实测：动作最小 62×44、页脚 121×44、overflowX 0）：sheet 行 56、动作 44、页脚三列（`island-runtime.ts:359`） |
 | 旅行 | 不可用 P1 | 610 帧、缩放 0.649 → 10.4 dp，省名 5.8 dp，按钮 19 dp | 已修：手机 sheet、地图自适应、tab 44/主按钮 48（`travel.ts:144`） |
-| 相册/相片 | 需优化 P1 | 相片 500×350 窗口；相册 3 列在 412 dp 里挤成 2 列且说明 11 px | 已修：相片 sheet 内按宽 contain、相册 2 列/12 px（`album.ts:20`、`phone-panels.css:757-783`） |
+| 相册/相片 | 需优化 P1 | 相片 500×350 窗口；相册 3 列在 412 dp 里挤成 2 列且说明 11 px | 已修：相片 sheet 内按宽 contain、相册 2 列/12 px（`album.ts:20`、`phone-panels.css:836-859`） |
 | 邮箱 | 需优化 P1，入口隐性 | 355 宽 1:1 可读，但领取/删除/翻页/关闭只有 20–25 dp；主入口只在工具栏 | 已修（本轮新增，待真机回归）：64 dp 行 + 操作 44–48 + 工具组入口（`email.ts:25`、`phone-menu.ts:186`） |
 | 宠物档案 | 需优化 P1 | 432×420，右侧属性列/保存键出屏，缩放后 10.8 dp | 已修（本轮新增，待真机回归）：96 dp 头像、44 dp 输入/保存、两列网格（`petinfo.ts:64`、`phone-petinfo.ts:86`） |
-| 考试 | 需优化 P1 | 300 宽可读，选项 20×20、退出 50×20 | 已修：24 dp 视觉 + 44 dp 热区（`phone-panels.css:784-821`） |
-| 结果弹窗 | 需优化 P1 | 「确定」只有 22 dp | 已修：48 dp、正文 14–15 px、92vw（`phone-panels.css:823-837`） |
+| 考试 | 需优化 P1 | 300 宽可读，选项 20×20、退出 50×20 | 已修：24 dp 视觉 + 44 dp 热区（`phone-panels.css:861-898`） |
+| 结果弹窗 | 需优化 P1 | 「确定」只有 22 dp | 已修：48 dp、正文 14–15 px、92vw（`phone-panels.css:900-915`） |
 | 钓鱼 | 需优化 | 411×320，缩放 0.963（≈1:1）；SWF 内按钮未验证 | 保持（可接受）；SWF 内控件列入未验证（§7） |
 | 社区 | 不可用 P0 | 800×600 纯 SWF，缩放 0.489；手机两种模式都不可达 | 建议手机隐藏入口（SWF 无法重排），列入下版决策 |
 | 密室 | 界面 P1 / 入口 P0 | CSS 已适配（舞台 380×285、键 64 dp），但手柄浮层盖住舞台 34%+23.6%；runtime 菜单过滤掉密室 | 入口与遮挡列入下版决策 |
@@ -300,7 +301,7 @@ v0.10.0 把手机入口从浮动图标工具栏换成底部菜单后，`main.ts:
 ### 7.1 已知限制
 
 - **社区**：800×600 纯 SWF，`touch-action:none`，内部控件随舞台缩到 0.489（12 px 字约 5.9 dp），CSS 无法重排；runtime 用企鹅岛替代，legacy 手机没有入口。下版应在手机菜单明确隐藏或标注“桌面可用”，不要补一个点不动的入口。
-- **密室**：CSS 已把舞台改成 380×285、按键 64 dp，但手柄 `.padArrows`/`.padButtons` 是 `position:fixed`，包含块是带 `transform` 的 380×285 舞台框，分别盖住舞台 34% 和 23.6%；runtime 菜单的过滤器（`control.ts:285-298`）又把密室过滤掉，手机仍无入口。入口与手柄竖排都列入下版。
+- **密室**：CSS 已把舞台改成 380×285、按键 64 dp，但手柄 `.padArrows`/`.padButtons` 是 `position:fixed`，包含块是带 `transform` 的 380×285 舞台框，分别盖住舞台 34% 和 23.6%；runtime 菜单的过滤器（`control.ts:367-379`）又把密室过滤掉，手机仍无入口。入口与手柄竖排都列入下版。
 - **钓鱼 SWF 内部控件**：舞台 411×320、缩放 0.963，宿主侧只有买苗弹窗已重排；抛竿/收杆/卖鱼的按钮在 Ruffle 内部，CSS 不可量，尚未真机验证。另有一个 50×50 的冷却期隐形块位于 (0,125)。
 - **openFrame 且没有自带关闭控件的面板**：`openFrame` 的返回键/遮罩已统一走 `dismiss()`（`box.ts:256-266`），有 `.sclose`/`.windowViewBut` 时会点控件；钓鱼（`fishing.ts:17,30,187-199` 的 `open` 与 `window.close_game`）和密室（`mstx.ts:10,63-69` 的 `closeFrame`）没有这类 DOM 控件，仍走 `stop()`，清理不会执行，二次打开可能静默失效。给它们加关闭控件，或把清理挂到 `stop`。
 - **旧壳返回键**：Android 返回键只在包含 `setBackHandler` 的新壳上生效；旧 APK + 新页面时 `window.__qqpetSetBackHandler` 是 no-op，`setFocusable` 也不会被调用，面板仍可点遮罩、✕ 或下滑关闭，但返回键退回原行为（`src/android/bridge.ts:61-63,98-101`；`back.ts`）。
@@ -332,6 +333,7 @@ npm run test:compat
 
 # 手机层单测
 node --experimental-strip-types --test scripts/tests/pet-tap.test.mjs scripts/tests/pet-drag.test.mjs
+node --experimental-strip-types --test scripts/tests/work-view.test.mjs scripts/tests/work-panel-wiring.test.mjs
 node --experimental-strip-types --test scripts/tests/phone-menu.test.mjs scripts/tests/phone-shop.test.mjs scripts/tests/phone-panels-css.test.mjs
 node --experimental-strip-types --test scripts/tests/phone-games.test.mjs scripts/tests/phone-pages.test.mjs
 
@@ -374,6 +376,7 @@ adb shell input swipe 900 1800 300 1800 400
 - **改 `setBackHandler`/`__qqpetBack` 契约**：必须同步 `src/android/bridge.ts`、`PetService.kt`、`src/renderer/global.d.ts` 与 `docs/architecture/native-bridge.md` §4.2；漏一端会让返回键静默失效。
 - **改 `box.ts` 的 `flat`、frame 宽度或面板内容宽度**：先满足 §5.3 的契约 1；任何给 `.qp-panel`/`.boxFrame` 加宽高限制的规则都会让 `flat` 失效，必须改用内容重排。桌面回归要同时打开宽面板确认缩放未变。
 - **改菜单树/入口过滤**：同步 `phoneEntries()`/`SHORTCUTS` 与 `phone-menu.test.mjs`，遵守 §4.1 的“删入口必须同时补入口”；`runtimeMenuItems()` 保持桌面树不变。
+- **改打工筛选/排序/偏好**：同步 `src/renderer/pet/work-view.ts`、`control.ts` 的 `panelGoods()`/`WORK_PANEL`/`workTools()`/`phoneWorkTools()`/`openSortPicker()` 与 `scripts/tests/work-view.test.mjs`、`scripts/tests/work-panel-wiring.test.mjs`。过滤必须继续复用 `jobs.qualifies()`，排序必须对 `pageOf()` 之前的全量列表执行；偏好只写 `localStorage` 的 `qqpet:work-menu-view`（`{sort, workOnly}`），不写存档，不复制到同步/服务端；新增排序键要同时更新 `WORK_SORT_OPTIONS`、`viewWorkGoods` 的取值表和文案测试。
 - **改宠物舞台**（`pet-stage.ts`/`pet-stage-model.ts`/`menu-phone.css:32-84`）：同步本文 §4.0 与 `scripts/tests/pet-stage.test.mjs`。舞台盒只由 slot 与 body 可视区决定，**不得**写 `info.lastX/lastY` 或 `petSize()`；改 `store.ts` 的 `petStaged()` 守卫会影响贴边/待机/输入全部路径，必须真机回归“贴边宠物开菜单→点逗→关闭”的完整链路。舞台可见性依赖 `#pet` 的 `z-index:695` 与 `pointer-events:none`，改动 sheet/box 的层级或 Ruffle 的 `pointer-events` 内联策略都要重测点击与滚动。
 - **桌面回归**：手机 surface 规则都以 `body.qp-phone` 为作用域（base sheet 原语只在手机分支创建），桌面/平板应保持原样；改动后跑 `npm run typecheck` 与 `npm run test:compat`，并在桌面上打开菜单、状态、设置、商城确认布局未变。
 
@@ -382,6 +385,7 @@ adb shell input swipe 900 1800 300 1800 400
 | 代码位置 | 同步文档 |
 | --- | --- |
 | `src/renderer/ui/mobile/**`、`src/renderer/ui/css/phone-panels.css`、`src/renderer/ui/css/phone-pages.css` | 本文 §2–§6 |
+| 打工过滤/排序/本地偏好（`src/renderer/pet/work-view.ts`、`src/renderer/ui/control.ts`、`src/renderer/ui/css/control.css`、`src/renderer/ui/css/phone-panels.css`） | 本文 §2.2、§5.2、§8–§9 |
 | 宠物舞台（`src/renderer/ui/mobile/pet-stage.ts`、`pet-stage-model.ts`、`src/renderer/ui/mobile/menu-phone.css`、`src/renderer/ui/mobile/phone-menu.ts`） | 本文 §4.0、§4 失败模式 |
 | 舞台接缝（`src/renderer/main.ts` 的 `layout/applyStage` 与输入守卫、`src/renderer/pet/store.ts` 的 `petStaged/applyEdge`、`src/renderer/pet/pet.ts` 的 idle/走路守卫、`src/renderer/ui/face.ts` 的 `showFacePoints/poke`） | 本文 §4.0 不变量 |
 | 手机分支接入点（`src/renderer/main.ts`、`src/renderer/pet/input.ts`、`src/renderer/ui/menu.ts`、`src/renderer/ui/runtime-menu.ts`、`src/renderer/ui/box.ts`、`src/renderer/ui/control.ts`、`src/renderer/ui/state.ts`、`src/renderer/ui/shop.ts`） | 本文 §3–§5 |
